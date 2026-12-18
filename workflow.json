@@ -1,0 +1,63 @@
+{
+  "name": "OnlineExpansions — Recordatorio Automático de Citas WhatsApp (Sin Datos Clínicos)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "hours", "hoursInterval": 24 }]
+        }
+      },
+      "id": "oe-dental-cron",
+      "name": "Disparador Diario de Agenda (09:00)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Sustituye este nodo de ejemplo por tu conector de Google Calendar, CRM o consulta de agenda.\n// Buenas prácticas técnicas: enviar SOLO nombre de pila, fecha y hora (nunca motivo clínico).\nreturn [\n  {\n    json: {\n      phone: '34600000000',\n      first_name: 'Ana',\n      date_label: 'mañana',\n      time_label: '10:30'\n    }\n  }\n];"
+      },
+      "id": "oe-dental-mock",
+      "name": "Citas Próximas 24h (Conectar Agenda)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [500, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v21.0/{{ $env.WHATSAPP_PHONE_NUMBER_ID }}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "=Bearer {{ $env.WHATSAPP_ACCESS_TOKEN }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"messaging_product\": \"whatsapp\",\n  \"to\": {{ JSON.stringify($json.phone) }},\n  \"type\": \"template\",\n  \"template\": {\n    \"name\": {{ JSON.stringify($env.WHATSAPP_TEMPLATE_NAME || 'recordatorio_cita_24h') }},\n    \"language\": { \"code\": \"es\" },\n    \"components\": [\n      {\n        \"type\": \"body\",\n        \"parameters\": [\n          { \"type\": \"text\", \"text\": {{ JSON.stringify($json.first_name) }} },\n          { \"type\": \"text\", \"text\": {{ JSON.stringify($json.date_label) }} },\n          { \"type\": \"text\", \"text\": {{ JSON.stringify($json.time_label) }} }\n        ]\n      }\n    ]\n  }\n}",
+        "options": { "timeout": 15000 }
+      },
+      "id": "oe-dental-wa",
+      "name": "Enviar Plantilla Recordatorio WhatsApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [780, 300]
+    }
+  ],
+  "connections": {
+    "Disparador Diario de Agenda (09:00)": {
+      "main": [[{ "node": "Citas Próximas 24h (Conectar Agenda)", "type": "main", "index": 0 }]]
+    },
+    "Citas Próximas 24h (Conectar Agenda)": {
+      "main": [[{ "node": "Enviar Plantilla Recordatorio WhatsApp", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "author": "Santiago Galán (OnlineExpansions)",
+    "url": "https://onlineexpansions.com/ia-para-clinicas-dentales/"
+  }
+}
